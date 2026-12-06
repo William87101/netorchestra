@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>NetOrchestra</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 40px auto; padding: 20px; background: #1a1a2e; color: #eee; }
+        h1 { color: #00d4ff; }
+        h2 { color: #aaa; border-bottom: 1px solid #333; padding-bottom: 8px; }
+        .card { background: #16213e; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        label { display: block; margin: 10px 0 4px; color: #ccc; }
+        input, select { width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #444; background: #0f3460; color: #fff; box-sizing: border-box; }
+        button { margin-top: 15px; padding: 10px 24px; background: #00d4ff; color: #000; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #00b8d9; }
+        pre { background: #0f3460; padding: 15px; border-radius: 6px; overflow-x: auto; color: #00ff88; font-size: 13px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #0f3460; padding: 10px; text-align: left; color: #00d4ff; }
+        td { padding: 8px 10px; border-bottom: 1px solid #333; font-size: 13px; }
+        .badge-success { color: #00ff88; font-weight: bold; }
+        #result { display: none; }
+    </style>
+</head>
+<body>
+    <h1>🌐 NetOrchestra</h1>
+    <p>Network Configuration Automation — Prototype v1.0</p>
+
+    <div class="card">
+        <h2>Push Config Template</h2>
+
+        <label>Device Type</label>
+        <select id="device_type" onchange="updateFields()">
+            <option value="router">Router</option>
+            <option value="switch">Switch</option>
+        </select>
+
+        <div id="router_fields">
+            <label>Hostname</label><input id="r_hostname" placeholder="R1-CORE" value="R1-CORE">
+            <label>IP Address</label><input id="r_ip" placeholder="192.168.1.1" value="192.168.1.1">
+            <label>Subnet Mask</label><input id="r_mask" placeholder="255.255.255.0" value="255.255.255.0">
+            <label>Default Gateway</label><input id="r_gateway" placeholder="192.168.1.254" value="192.168.1.254">
+        </div>
+
+        <div id="switch_fields" style="display:none">
+            <label>Hostname</label><input id="s_hostname" placeholder="SW1-ACCESS" value="SW1-ACCESS">
+            <label>IP Address</label><input id="s_ip" placeholder="10.0.0.2" value="10.0.0.2">
+            <label>Subnet Mask</label><input id="s_mask" placeholder="255.255.255.0" value="255.255.255.0">
+            <label>VLAN ID</label><input id="s_vlan_id" placeholder="10" value="10">
+            <label>VLAN Name</label><input id="s_vlan_name" placeholder="MGMT" value="MGMT">
+        </div>
+
+        <button onclick="pushConfig()">Push Config</button>
+    </div>
+
+    <div class="card" id="result">
+        <h2>Generated Config</h2>
+        <pre id="config_output"></pre>
+        <p>Job ID: <span id="job_id" style="color:#00d4ff"></span></p>
+    </div>
+
+    <div class="card">
+        <h2>Job History (Last 10)</h2>
+        <button onclick="loadHistory()" style="margin-bottom:15px">Refresh</button>
+        <table>
+            <thead><tr><th>Time</th><th>Device</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody id="history_body"><tr><td colspan="4" style="color:#666">Click Refresh to load...</td></tr></tbody>
+        </table>
+    </div>
+
+    <script>
+        function updateFields() {
+            const t = document.getElementById("device_type").value;
+            document.getElementById("router_fields").style.display = t === "router" ? "block" : "none";
+            document.getElementById("switch_fields").style.display = t === "switch" ? "block" : "none";
+        }
+
+        async function pushConfig() {
+            const type = document.getElementById("device_type").value;
+            let params = {};
+            if (type === "router") {
+                params = {
+                    hostname: document.getElementById("r_hostname").value,
+                    ip: document.getElementById("r_ip").value,
+                    mask: document.getElementById("r_mask").value,
+                    gateway: document.getElementById("r_gateway").value
+                };
+            } else {
+                params = {
+                    hostname: document.getElementById("s_hostname").value,
+                    ip: document.getElementById("s_ip").value,
+                    mask: document.getElementById("s_mask").value,
+                    vlan_id: document.getElementById("s_vlan_id").value,
+                    vlan_name: document.getElementById("s_vlan_name").value
+                };
+            }
+
+            const resp = await fetch("/push_config", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({device_type: type, params})
+            });
+            const data = await resp.json();
+            document.getElementById("result").style.display = "block";
+            document.getElementById("config_output").textContent = data.config || data.message;
+            document.getElementById("job_id").textContent = data.job_id || "N/A";
+            loadHistory();
+        }
+
+        async function loadHistory() {
+            const resp = await fetch("/job_history");
+            const data = await resp.json();
+            const tbody = document.getElementById("history_body");
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="color:#666">No jobs yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(j => `
+                <tr>
+                    <td>${j.timestamp}</td>
+                    <td>${j.device}</td>
+                    <td>${j.device_type}</td>
+                    <td class="badge-success">${j.status}</td>
+                </tr>
+            `).join("");
+        }
+    </script>
+</body>
+</html>
