@@ -1,77 +1,62 @@
 # NetOrchestra
 
-NetOrchestra builds Cisco style config for routers and switches from templates, and can push the config to a device over SSH. Every job is saved in a job history (last 10 shown, newest first).
+This is my capstone project. It makes Cisco style configs for routers and switches from templates and can push them to a device over SSH. Every job gets saved in a job history so I can see what I pushed.
 
 ## What it does
 
-- Builds a router or switch config from a template
-- Checks the IP addresses before anything is built or pushed
-- Pushes the config to a device over SSH (Netmiko) when a device IP is given
-- Saves each job with a timestamp and a status (generated, success, or failed)
-- The device password is only used for that one connection. It is never saved or logged
+- Makes a router or switch config from a template
+- Checks the IP addresses first so a bad IP gets rejected
+- Pushes the config to a device over SSH if you give it a device IP
+- Saves each job with the time and a status (generated, success, or failed)
+- The device password is only used for the one connection, it does not get saved
 
 ## What you need
 
 - Python 3
-- Windows, Mac, or Linux
-- A MongoDB Atlas database is optional. If it is not set, the app keeps the job history in memory
+- A MongoDB Atlas database is optional. If you skip it the job history just stays in memory
 
 ## How to run it
 
-1. Install the packages:
+1. Install the packages
 
    py -m pip install -r requirements.txt
 
-   (on Mac or Linux use python3 and pip3)
+2. Optional, if you want to use MongoDB Atlas set your connection string first (it is not in the code on purpose)
 
-2. Optional. To use MongoDB Atlas, set your connection string first. Do not put it in the code.
+   Windows: set MONGO_URI=your connection string
 
-   Windows (Command Prompt): set MONGO_URI=your connection string
-   Mac or Linux: export MONGO_URI="your connection string"
-
-3. Start the app:
+3. Start it
 
    py netorchestra_app.py
 
-4. Open http://localhost:5000 in a browser
+4. Go to http://localhost:5000
 
-If MONGO_URI is not set you will see "MONGO_URI not set, using memory instead". That is normal. The history just clears when the app restarts.
+If you did not set MONGO_URI it says "MONGO_URI not set, using memory instead". That is fine, it just forgets the history when you restart it.
 
-## Making a config only (no device)
+## Making a config without a device
 
-Send a POST to /push_config with no host. It returns the config and the status "generated".
+POST to /push_config with no host and it gives back the config with the status "generated".
 
-Example body:
+{ "device_type": "switch", "params": {"hostname": "SW1", "vlan_id": "50", "vlan_name": "TEST", "ip": "192.168.50.1", "mask": "255.255.255.0"} }
 
-{
-  "device_type": "switch",
-  "params": {"hostname": "SW1", "vlan_id": "50", "vlan_name": "TEST", "ip": "192.168.50.1", "mask": "255.255.255.0"}
-}
+Router needs hostname, ip, mask, and gateway.
 
-Router params are hostname, ip, mask, and gateway.
+## Pushing to a device
 
-## Pushing to a device over SSH
+Same thing but add host, username, and password.
 
-Add host, username, and password to the same body:
+{ "device_type": "switch", "host": "192.168.99.2", "username": "your username", "password": "your password", "params": {"hostname": "SW1", "vlan_id": "50", "vlan_name": "TEST", "ip": "192.168.50.1", "mask": "255.255.255.0"} }
 
-{
-  "device_type": "switch",
-  "host": "192.168.99.2",
-  "username": "your username",
-  "password": "your password",
-  "params": {"hostname": "SW1", "vlan_id": "50", "vlan_name": "TEST", "ip": "192.168.50.1", "mask": "255.255.255.0"}
-}
-
-The result is "success" or "failed". A failed push comes back as a 502 with the error message.
+You get back success or failed. If it fails you get a 502 and the error.
 
 ## Job history
 
 GET /job_history shows the last 10 jobs, newest first.
 
-## Known limits
+## Things that do not work yet
 
-- The SSH push was tested on one Cisco IOSv switch in a Cisco CML lab. It has not been tested on real hardware
-- Use paramiko 3.5.1 (it is in requirements.txt). Newer versions removed the older SSH key exchange that these Cisco images use, and the connection fails
-- If the config changes the device hostname, the push can report "failed" even though the config was applied, because the prompt changed during the push. Keep the hostname the same as the device when testing
-- The web page (dashboard.html) makes configs. SSH push is done through the API
-- Not built yet: login and roles, device inventory, topology diagram, YANG templates, NETCONF/RESTCONF, rollback, health checks, and alerts
+- I only tested the SSH push on one Cisco IOSv switch in CML, not on real gear
+- You need paramiko 3.5.1 (it is in requirements.txt). The newer one does not work with these Cisco images
+- If the config changes the hostname on the device the push can say failed even though the config went in, because the prompt changes in the middle. Keep the hostname the same as the device when you test
+- The web page only makes configs. The SSH push is done through the API
+- Not built yet: login, device inventory, topology diagram, YANG, NETCONF/RESTCONF, rollback, health checks, alerts
