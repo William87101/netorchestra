@@ -1,0 +1,4 @@
+flask
+pymongo
+netmiko
+paramiko==3.5.1
