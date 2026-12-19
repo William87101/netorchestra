@@ -10,14 +10,12 @@ What it does
 - the device password is only used for the connection and is not saved
 
 How to run it
-You need Python 3. MongoDB Atlas is optional, if you skip it the history just stays in memory.
+You need Py3. MongoDB Atlas.
 
 1. py -m pip install -r requirements.txt
-2. (optional) set MONGO_URI=your connection string  <- not in the code on purpose
+2. set MONGO_URI=your connection string  <- not in the code on purpose
 3. py netorchestra_app.py
 4. go to http://localhost:5000
-
-If you didnt set MONGO_URI it says "MONGO_URI not set, using memory instead", thats fine, it just forgets the history when you restart.
 
 Making a config without a device
 POST to /push_config with no host and it gives back the config with status "generated".
